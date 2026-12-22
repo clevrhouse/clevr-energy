@@ -1,0 +1,12 @@
+{
+  "domain": "clevr_energy",
+  "name": "Clevr Energy · Sky House",
+  "version": "0.7.0",
+  "config_flow": true,
+  "dependencies": ["frontend", "http", "panel_custom", "recorder"],
+  "after_dependencies": ["clevr_victron", "energy"],
+  "documentation": "https://victron.display.solar/",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "codeowners": []
+}

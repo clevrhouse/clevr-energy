@@ -1,0 +1,101 @@
+{
+  "title": "Clevr Energy · Sky House",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Choose a Clevr GX",
+        "description": "More than one Clevr Victron installation was found. Sky House will use the sensors already registered for the GX you select.",
+        "data": {
+          "victron_entry": "Clevr GX installation"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Sky House is already configured.",
+      "victron_missing": "Set up Clevr Victron Panel and finish its GX discovery before adding Sky House."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Sky House display options",
+        "description": "Sky House uses the existing Clevr Victron device plan. Add your PV arrays with **Add PV array** on the integration page: give each a place on the house and the GX devices or sensors that measure it.",
+        "data": {
+          "house": "Roof shape",
+          "demo": "Show weather and date preview controls",
+          "roof_device": "Roof solar device",
+          "wall_device": "Wall solar device",
+          "weather": "Weather entity",
+          "soc_history": "Battery SOC history sensor",
+          "grid_connected": "Grid connection sensor",
+          "forecast_entry": "Solar forecast",
+          "seasonal": "Seasonal decorations"
+        },
+        "data_description": {
+          "weather": "Leave empty to pick the first available weather entity. Cloud cover sets how cloudy the sky looks.",
+          "soc_history": "Leave empty to use the Clevr Victron battery SOC sensor. Choose another battery sensor with long-term statistics if it holds older history.",
+          "grid_connected": "Leave empty to use Clevr Victron. Choose a sensor that reads 1/on while the grid is connected and 0/off when it is lost.",
+          "forecast_entry": "Shown as faint bars for the rest of today. Automatic uses the forecast linked in the Energy dashboard, then Victron Remote Monitoring, then other solar forecast integrations.",
+          "house": "Pitched: a gable house with one roof face in view. Flat: a flat-roof house with tilted panel rows.",
+          "seasonal": "Christmas trees that light up when selected, a light string on the house and coloured bulbs on the power lines. Automatic shows them from 1 December to 10 January."
+        }
+      }
+    },
+    "error": {
+      "same_pv_device": "Choose different devices for the roof and wall."
+    }
+  },
+  "config_subentries": {
+    "pv_array": {
+      "initiate_flow": {
+        "user": "Add PV array"
+      },
+      "entry_type": "PV array",
+      "step": {
+        "user": {
+          "title": "Add a PV array",
+          "data": {
+            "name": "Name",
+            "place": "Place on the house",
+            "devices": "Victron GX devices",
+            "power_sensors": "Other power sensors",
+            "energy_sensors": "Other energy sensors"
+          },
+          "data_description": {
+            "name": "Shown on the scene and in the charts, for example Roof, East roof or Carport.",
+            "place": "Each place holds one array. Back of the house is not visible in the drawing; it is shown as a label.",
+            "devices": "The PV inverters (e.g. Fronius) and MPPT solar chargers Clevr Victron found on your GX. Pick every device that belongs to this array.",
+            "power_sensors": "Optional: any other power sensor of this array, e.g. a non-Victron inverter or a Shelly. Added to the GX devices.",
+            "energy_sensors": "Optional: total energy sensors (kWh) of this array for the charts and daily totals. GX devices bring their own."
+          }
+        },
+        "reconfigure": {
+          "title": "Edit PV array",
+          "data": {
+            "name": "Name",
+            "place": "Place on the house",
+            "devices": "Victron GX devices",
+            "power_sensors": "Other power sensors",
+            "energy_sensors": "Other energy sensors"
+          },
+          "data_description": {
+            "name": "Shown on the scene and in the charts, for example Roof, East roof or Carport.",
+            "place": "Each place holds one array. Back of the house is not visible in the drawing; it is shown as a label.",
+            "devices": "The PV inverters (e.g. Fronius) and MPPT solar chargers Clevr Victron found on your GX. Pick every device that belongs to this array.",
+            "power_sensors": "Optional: any other power sensor of this array, e.g. a non-Victron inverter or a Shelly. Added to the GX devices.",
+            "energy_sensors": "Optional: total energy sensors (kWh) of this array for the charts and daily totals. GX devices bring their own."
+          }
+        }
+      },
+      "error": {
+        "no_source": "Choose at least one GX device or sensor.",
+        "place_taken": "Another array already uses this place.",
+        "device_used": "One of these GX devices already belongs to another array."
+      },
+      "abort": {
+        "too_many_arrays": "Sky House shows up to 6 PV arrays.",
+        "reconfigure_successful": "PV array updated."
+      }
+    }
+  }
+}
