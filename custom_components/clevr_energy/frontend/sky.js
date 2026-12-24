@@ -29,7 +29,8 @@ const hhmm = m => { m = ((Math.floor(m) % 1440) + 1440) % 1440; return String(Ma
 const fd = t => { const d = new Date(t); return d.getUTCDate() + ' ' + MON[d.getUTCMonth()] + ' ' + d.getUTCFullYear(); };
 const fdw = t => WD[new Date(t).getUTCDay()] + ' ' + fd(t);
 const iso = t => new Date(t).toISOString().slice(0, 10);
-const parseD = s => { const t = Date.parse(s + 'T00:00:00Z'); return isNaN(t) ? null : t; };
+// Years before 1990 are half-typed dates (0202), so they count as not entered.
+const parseD = s => { const t = Date.parse(s + 'T00:00:00Z'); return isNaN(t) || t < Date.UTC(1990, 0, 1) ? null : t; };
 
 export function sunPos(N, tz, min, latitude, longitude) {
   const g = 2 * Math.PI / 365 * (N - 1 + (min / 60 - 12) / 24);

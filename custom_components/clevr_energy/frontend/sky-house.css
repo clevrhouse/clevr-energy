@@ -393,3 +393,5 @@ header nav{min-width:0;overflow-x:auto;scrollbar-width:none}
 header nav button{position:relative;white-space:nowrap}
 @media(max-width:440px){header .brand-mark{display:none!important}header{gap:5px!important}header nav button{padding-inline:5px!important;font-size:12px!important}header nav .nav-dot{position:absolute;top:3px;right:1px;margin:0;width:6px;height:6px}}
 @media(max-width:400px){.sv-table{font-size:12px}.sv-table th,.sv-table td{padding:0 3px}.sv-table tbody th button{padding:0 4px;gap:6px}.sv-table tr.sub th button{padding-left:16px}.sv-table tbody th>span{padding:0 0 0 20px}}
+.sys-card.battery .sys-bar i{background:#34C77B}
+.sys-share{margin:12px 0 0;font-size:12px;line-height:1.5;color:#94A3B8}

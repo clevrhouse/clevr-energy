@@ -56,7 +56,7 @@ class SkyHouse extends HTMLElement {
     this.draft = document.createElement('template');
     this.config = {}; this.overrides = {};
     this.state = {minute:null,dateKey:'today',weather:null,house:'pitched',legendFocus:null,legendPin:null,period:'year',drawer:null,playing:false,hov:null,hovH:null,
-      pCost:'',pComm:'',solCost:'',solComm:'',solPre:'',solUp:null,svPeriod:'month',svAt:null,svMetric:null,svHov:null,pbView:'solar',tariffs:normalizeTariffs(),pCur:'',sShare:90,dShare:100,cFrom:'',cTo:'',gridPeriod:'day',range:'day',rangeDay:null,barOpen:false,statsOpen:statsOpenSaved(),xmasLights:xmasSaved()};
+      pCost:'',pComm:'',solCost:'',solComm:'',solPre:'',solUp:null,batUp:null,svPeriod:'month',svAt:null,svMetric:null,svHov:null,pbView:'solar',tariffs:normalizeTariffs(),pCur:'',sShare:90,dShare:100,cFrom:'',cTo:'',gridPeriod:'day',range:'day',rangeDay:null,barOpen:false,statsOpen:statsOpenSaved(),xmasLights:xmasSaved()};
     this.arrays = []; this.daily = []; this.solarDaily = []; this.today = []; this.historyHours = new Map(); this.socHours = new Map(); this.groups = {}; this.live = {};
     this.replayDays = new Map(); this.forecast = {source:null,hours:new Map()}; this.gridDaily = []; this.ranges = new Map(); this.chartCount = 24;
     this.memos = new Map(); this.historyVersion = 0;
@@ -64,6 +64,14 @@ class SkyHouse extends HTMLElement {
     for (const [key,ref] of Object.entries(flows)) this[ref] = {key};
     this.trackRef = {key:'track',current:null};
     for (const type of events) this.mount.addEventListener(type,event => this.handleEvent(event),true);
+    this.mount.addEventListener('focusout',event => this.finishDate(event.target),true);
+    // Pressing a button first completes the field that was being edited, which can move the page.
+    // Keep the button in place until it is released, so the click is not lost.
+    this.release = () => { if (!this.pressed) return; clearTimeout(this.pressed); this.pressed = null; setTimeout(() => this.schedule()); };
+    this.mount.addEventListener('pointerdown',event => {
+      if (!event.target.closest?.('button')) return;
+      clearTimeout(this.pressed); this.pressed = setTimeout(this.release,1500);
+    },true);
   }
   setConfig(config) { this.overrides = {...config}; this.applyConfiguration(); }
   set hass(value) {
@@ -107,6 +115,7 @@ class SkyHouse extends HTMLElement {
     this.observer.observe(this);
     this.resize = () => this.setState({vh:Math.max(260,window.innerHeight-Math.max(0,this.getBoundingClientRect().top))});
     window.addEventListener('resize',this.resize);
+    for (const type of ['pointerup','pointercancel']) window.addEventListener(type,this.release,true);
     this.interval = setInterval(() => { this.refresh(false); this.schedule(); },30000);
     this.loadSettings();
     this.schedule();
@@ -114,6 +123,7 @@ class SkyHouse extends HTMLElement {
   disconnectedCallback() {
     this.observer?.disconnect();
     window.removeEventListener('resize',this.resize);
+    for (const type of ['pointerup','pointercancel']) window.removeEventListener(type,this.release,true);
     clearInterval(this.interval);
     cancelAnimationFrame(this.frame); this.frame=null;
     cancelAnimationFrame(this.motionFrame); this.motionFrame=null;
@@ -157,7 +167,7 @@ class SkyHouse extends HTMLElement {
   async save() {
     if (this.saving) return;
     this.saving = true; this.saveStatus = 'Saving…'; this.schedule();
-    const keys = ['pCost','pComm','solCost','solComm','solPre','solUp','tariffs','pCur','sShare','dShare'];
+    const keys = ['pCost','pComm','solCost','solComm','solPre','solUp','batUp','tariffs','pCur','sShare','dShare'];
     try {
       await this.hass.callWS({type:'clevr_energy/save_payback',values:Object.fromEntries(keys.map(key => [key,this.state[key]]))});
       this.saveStatus = this.state.example ? 'Saved example assumptions' : 'Saved';
@@ -678,9 +688,35 @@ class SkyHouse extends HTMLElement {
   }
   schedule() {
     if (!this.isConnected || this.frame != null) return;
-    this.frame=requestAnimationFrame(() => {this.frame=null;this.render();});
+    this.frame=requestAnimationFrame(() => {this.frame=null;if (!this.pressed) this.render();});
+  }
+  /**
+   * Browsers report a typed date after every digit (year 2, 20, 202, 2024). Hold those reports until the field is
+   * left or Enter is pressed. A day picked in the calendar is reported at once.
+   */
+  holdDate(event) {
+    const node = event.target;
+    if (node?.localName !== 'input' || node.type !== 'date') return false;
+    if (event.type === 'pointerdown') this.typedDate = null;
+    else if (event.type === 'keydown') {
+      if (event.key === 'Enter') this.finishDate(node);
+      else if (!event.altKey && /^(\d|Backspace|Delete|ArrowUp|ArrowDown)$/.test(event.key)) this.typedDate = node;
+      else if (!['Tab','Shift','ArrowLeft','ArrowRight'].includes(event.key)) this.typedDate = null;
+    } else if (event.type === 'change' && this.typedDate === node) { this.dateChanged = true; return true; }
+    return false;
+  }
+  finishDate(node) {
+    if (this.typedDate !== node || !node) return;
+    const changed = this.dateChanged;
+    this.typedDate = null; this.dateChanged = false;
+    if (!changed || !node.isConnected) return;
+    const [year,rest] = [parseInt(node.value,10),node.value.slice(4)];
+    if (year < 100) node.value = `${2000+year}${rest}`;
+    else if (year < 1990) { node.value = node.getAttribute('value') || ''; return; }
+    node.dispatchEvent(new Event('change',{bubbles:true}));
   }
   handleEvent(event) {
+    if (this.holdDate(event)) return;
     if (event.type === 'keydown' && event.key === 'Escape' && this.state.drawer) { this.setState({drawer:null}); return; }
     const attr = `data-on${event.type}`;
     for (const node of event.composedPath()) {
@@ -714,7 +750,10 @@ class SkyHouse extends HTMLElement {
       return `data-${type}="${id}"`;
     };
     this.draft.innerHTML = renderView(renderVals.call(this),bind,escape);
+    const active = this.shadowRoot.activeElement, label = active?.getAttribute('aria-label');
     updateChildren(this.mount,this.draft.content);
+    // Results that appear above a field can replace or reuse it: keep the focus on the same field.
+    if (label && active.matches('input,select') && (!active.isConnected || active.getAttribute('aria-label') !== label)) this.mount.querySelector(`${active.localName}[aria-label="${CSS.escape(label)}"]`)?.focus({preventScroll:true});
     this.trackRef.current = this.mount.querySelector('[data-ref="track"]');
     this.motionPaths = Object.fromEntries(Object.keys(flows).map(key => [key,this.mount.querySelector(`[data-ref="${key}"]`)]));
     const svg = this.mount.querySelector('svg[viewBox="0 0 1600 900"]');
@@ -761,7 +800,7 @@ class SkyHouse extends HTMLElement {
   }
   payback() {
     const st = this.state;
-    return this.memo('payback',[this.daily,this.solarDaily,this.arrays,st.solCost,st.solComm,st.solPre,st.solUp,st.pCost,st.pComm,st.tariffs,st.pCur,st.sShare,st.dShare,this.clock.day,this.zone,
+    return this.memo('payback',[this.daily,this.solarDaily,this.arrays,st.solCost,st.solComm,st.solPre,st.solUp,st.batUp,st.pCost,st.pComm,st.tariffs,st.pCur,st.sShare,st.dShare,this.clock.day,this.zone,
       this.hass?.config?.currency],() => paybackView.call(this));
   }
   savings() {

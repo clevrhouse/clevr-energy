@@ -14,38 +14,66 @@ function flowDots(v, ref, d, col, gap) {
   return out + '</g>';
 }
 
-/** Payback, Solar: one card per solar system, with its inputs and its own recovery. */
-function solarSystems(v, bind, escape) {
-  const s = v.solar, up = s.upgrade;
+/** Payback: the building blocks of a system's card, shared by solar and battery. */
+function systemParts(bind, escape) {
   const field = (label, inner, hint) => `<label class="sys-field"><span>${label}</span>${inner}${hint ? `<small>${hint}</small>` : ''}</label>`;
   const amount = (value, set, unit, label, placeholder = 'Not set') => `<span class="sys-amount"><input type="number" min="0" aria-label="${escape(label)}" placeholder="${escape(placeholder)}" value="${escape(value)}" ${bind('onchange', set)}><i>${escape(unit)}</i></span>`;
   const day = (value, set, label) => `<input type="date" class="pay-input" aria-label="${escape(label)}" value="${escape(value)}" ${bind('onchange', set)}>`;
-  const earlier = (x, name) => !x.gap ? '' : field(`Produced before ${escape(s.from)}`, amount(x.pre, x.setPre, 'kWh', `${name}: energy produced before the records began`, x.auto || 'Not known'),
-    'Home Assistant has no records from before this date. ' + (x.auto ? `${escape(x.auto)} kWh comes from the inverter’s total counter; type another value to replace it.` : 'Enter the energy from the inverter or its app to include it.'));
-  const result = x => !x.ready ? '' : `<div class="sys-result"><div class="sys-pct"><b>${escape(x.pct)}</b> recovered<em>${escape(x.made)} produced</em></div><div class="sys-bar"><i style="width:${escape(x.w)}"></i></div>`
+  const result = x => !x.ready ? '' : `<div class="sys-result"><div class="sys-pct"><b>${escape(x.pct)}</b> recovered<em>${escape(x.made)}</em></div><div class="sys-bar"><i style="width:${escape(x.w)}"></i></div>`
     + `<dl><div><dt>Saved</dt><dd>${escape(x.net)}</dd></div><div><dt>Remaining</dt><dd>${escape(x.rem)}</dd></div><div><dt>Break-even</dt><dd title="${escape(x.beSub)}">${escape(x.be)}</dd></div></dl></div>`;
   const dots = list => list.map(a => `<span class="sys-dot"><i style="background:${escape(a.col)}"></i>${escape(a.name)}</span>`).join('');
 
+  const head = (title, detail, remove) => `<header><h4>${title}</h4>${detail}${remove ? `<button class="tariff-remove" ${bind('onclick', remove)} title="Remove the upgrade" aria-label="Remove the upgrade">×</button>` : ''}</header>`;
+  const add = (go, note) => `<button class="tariff-add sys-add" ${bind('onclick', go)}>+ Add an upgrade</button><span class="sys-add-note">${note}</span>\n`;
+  return {field, amount, day, result, dots, head, add};
+}
+
+/** Payback, Solar: one card per solar system, with its inputs and its own recovery. */
+function solarSystems(v, bind, escape) {
+  const s = v.solar, up = s.upgrade, {field, amount, day, result, dots, head, add} = systemParts(bind, escape);
+  const earlier = (x, name) => !x.gap ? '' : field(`Produced before ${escape(s.from)}`, amount(x.pre, x.setPre, 'kWh', `${name}: energy produced before the records began`, x.auto || 'Not known'),
+    'Home Assistant has no records from before this date. ' + (x.auto ? `${escape(x.auto)} kWh comes from the inverter’s total counter; type another value to replace it.` : 'Enter the energy from the inverter or its app to include it.'));
+
   let html = `<div class="sys-title">YOUR SOLAR</div>\n<section class="sys-card" data-sys="initial">`;
-  if (up) html += `<header><h4>Initial system</h4>${s.byArray ? dots(s.initial.arrays) : ''}</header>`;
+  if (up) html += head('Initial system', s.byArray ? dots(s.initial.arrays) : '');
   html += `<div class="sys-fields">${field('Installed cost', amount(v.pCost, v.setCost, v.currency, 'Installed solar cost'), up ? '' : 'Panels, inverters, mounting and installation')}`
     + `${field('Commissioning date', day(v.pComm, v.setComm, 'Solar commissioning date'))}${earlier(s.initial, 'Initial system')}</div>`;
   if (s.split) html += result(s.initial);
   html += '</section>\n';
 
   if (up) {
-    html += `<section class="sys-card" data-sys="upgrade"><header><h4>Upgrade</h4>${s.byArray ? dots(up.arrays.filter(a => a.on)) : ''}<button class="tariff-remove" ${bind('onclick', up.remove)} title="Remove the upgrade" aria-label="Remove the upgrade">×</button></header>`;
+    html += `<section class="sys-card" data-sys="upgrade">${head('Upgrade', s.byArray ? dots(up.arrays.filter(a => a.on)) : '', up.remove)}`;
     html += `<div class="sys-fields">${field('Cost of the upgrade', amount(up.cost, up.setCost, v.currency, 'Cost of the upgrade'), 'Without the battery, which has its own payback')}${field('Commissioning date', day(up.comm, up.setComm, 'Upgrade commissioning date'))}`;
     if (!s.byArray) html += field('Share of solar production', amount(up.share, up.setShare, '%', 'Upgrade share of solar production'), 'With one PV array the two systems cannot be measured apart. Enter the part the new panels make.');
     html += `${earlier(up, 'Upgrade')}</div>`;
     if (s.byArray) html += `<div class="sys-arrays" role="group" aria-label="PV arrays added by the upgrade"><span>PV arrays it added</span>${up.arrays.map(a =>
       `<button class="sys-array${a.on ? ' on' : ''}" aria-pressed="${!!a.on}" ${bind('onclick', a.toggle)}><i style="background:${escape(a.col)}"></i>${escape(a.name)}${a.label ? ` <small>${escape(a.label)}</small>` : ''}</button>`).join('')}</div>`;
     if (up.missing) html += `<div class="sys-missing">Enter ${escape(up.missing)} to track the upgrade. Until then all solar counts for the initial system.</div>`;
+    else if (up.waiting) html += `<div class="sys-missing">The upgrade is tracked as soon as Home Assistant has recorded energy ${s.byArray ? 'for each PV array ' : ''}after its date. Until then all solar counts for the initial system.</div>`;
     if (s.split) html += result(up);
     html += '</section>\n';
   } else if (s.canUpgrade) {
-    html += `<button class="tariff-add sys-add" ${bind('onclick', s.addUpgrade)}>+ Add an upgrade</button><span class="sys-add-note">Added panels or an inverter later? Track them with their own cost and date.</span>\n`;
+    html += add(s.addUpgrade, 'Added panels or an inverter later? Track them with their own cost and date.');
   }
+  return html;
+}
+
+/** Payback, Battery: the battery and, once it has a cost and a date, modules added later. */
+function batterySystems(v, bind, escape) {
+  const s = v.battery, up = s.upgrade, {field, amount, day, result, head, add} = systemParts(bind, escape);
+  const size = text => text ? `<span class="sys-dot">${escape(text)}</span>` : '';
+  let html = `<div class="sys-title">YOUR BATTERY</div>\n<section class="sys-card battery" data-sys="initial">${up ? head('Initial battery', size(s.initial.size)) : ''}`;
+  html += `<div class="sys-fields">${field('Installed cost', amount(v.pCost, v.setCost, v.currency, 'Installed battery cost'), up ? 'Without the capacity added later' : 'Battery and its installation')}${field('Commissioning date', day(v.pComm, v.setComm, 'Battery commissioning date'))}</div>`;
+  html += `${s.split ? result(s.initial) : ''}</section>\n`;
+  if (up) {
+    html += `<section class="sys-card battery" data-sys="upgrade">${head('Upgrade', size(up.size), up.remove)}<div class="sys-fields">`
+      + field('Cost of the upgrade', amount(up.cost, up.setCost, v.currency, 'Cost of the upgrade')) + field('Commissioning date', day(up.comm, up.setComm, 'Upgrade commissioning date'))
+      + field('Capacity added', amount(up.add, up.setAdd, 'kWh', 'Capacity added')) + field('Total capacity now', amount(up.total, up.setTotal, 'kWh', 'Total capacity now')) + '</div>';
+    if (up.missing) html += `<div class="sys-missing">Enter ${escape(up.missing)} to track the upgrade. Until then all savings count for the initial battery.</div>`;
+    else if (up.waiting) html += `<div class="sys-missing">The upgrade is tracked as soon as Home Assistant has recorded battery energy after its date. Until then all savings count for the initial battery.</div>`;
+    if (s.split) html += `${result(up)}<p class="sys-share">Both parts share one meter, so this is an estimate: the upgrade gets ${escape(up.share)} of the savings from its date on, its part of the total capacity.</p>`;
+    html += '</section>\n';
+  } else if (s.canUpgrade) html += add(s.addUpgrade, 'Added battery modules later? Track them with their own cost and date.');
   return html;
 }
 
@@ -357,6 +385,11 @@ export function renderView(v, bind, escape) {
   html += "          <rect x=\"-3000\" y=\"-2000\" width=\"7600\" height=\"4000\" fill=\"url(#snowP)\"></rect>\n";
   html += "        </g>\n";
   html += "      </g>\n";
+  if (v.xmas) {
+    // The Christmas lights glow above the day/night dimming, but stay under the labels and cards.
+    // Their click areas come last, above the scene's other click areas.
+    html += "      <g pointer-events=\"none\" aria-hidden=\"true\">" + v.xmasHouse.lights + v.xmasTrees.map(t => t.lights).join("") + "</g>\n";
+  }
   html += "      <g stroke=\"#FFFFFF\" stroke-opacity=\"0.7\" stroke-width=\"1.2\">\n";
   html += "        <line x1=\"" + escape(300 + Number(v.solarCardW)) + "\" y1=\"130\" x2=\"" + escape(v.solLx) + "\" y2=\"" + escape(v.solLy) + "\"></line>\n";
   html += "        <line x1=\"" + escape(v.batLx) + "\" y1=\"" + escape(v.batLy) + "\" x2=\"1180\" y2=\"" + escape(v.batLy2) + "\" class=\"lift\"></line>\n";
@@ -423,17 +456,17 @@ export function renderView(v, bind, escape) {
   html += "        </foreignObject>\n";
   html += "      </g>\n";
   for (const a of v.arrayViews) {
-    html += '<g class="array-badge" opacity="' + escape(v.badgeOp) + '" transform="translate(' + escape(a.badgeX) + ' ' + escape(a.badgeY) + ')" aria-hidden="true"><rect x="' + escape(-a.badgeW / 2) + '" y="-16" width="' + escape(a.badgeW) + '" height="32" rx="8" fill="#101b2c" fill-opacity=".92"/><rect x="' + escape(-a.badgeW / 2 + 10) + '" y="-5" width="10" height="10" rx="2" fill="' + escape(a.col) + '"/><text text-anchor="middle" x="8" y="5" fill="#fff" font-family="Inter,sans-serif" font-size="15">' + escape(a.badgeText) + '</text></g>';
+    html += '<g class="array-badge" transform="translate(' + escape(a.badgeX) + ' ' + escape(a.badgeY) + ')" aria-hidden="true"><rect x="' + escape(-a.badgeW / 2) + '" y="-16" width="' + escape(a.badgeW) + '" height="32" rx="8" fill="#101b2c" /><g opacity="' + escape(v.badgeOp) + '"><rect x="' + escape(-a.badgeW / 2 + 10) + '" y="-5" width="10" height="10" rx="2" fill="' + escape(a.col) + '"/><text text-anchor="middle" x="8" y="5" fill="#fff" font-family="Inter,sans-serif" font-size="15">' + escape(a.badgeText) + '</text></g></g>';
   }
   for (const spot of v.hotspots) {
     html += "<g class=\"hotspot\" role=\"button\" tabindex=\"0\" aria-label=\"" + escape(spot.label) + "\" " + bind("onclick", spot.go) + " " + bind("onkeydown", spot.key) + "><title>" + escape(spot.label) + "</title><path d=\"" + escape(spot.path) + "\"/></g>\n";
   }
   if (v.hasGridStats) html += "<g class=\"hotspot\" role=\"button\" tabindex=\"0\" aria-label=\"Show grid totals for another period\" " + bind("onclick", v.cycleGridPeriod) + "><title>Tap for today, this week, this month, this year</title><path d=\"M" + escape(v.gridX) + " " + escape(v.gridStatsY) + " h222 v96 h-222Z\"></path></g>\n";
   if (v.xmas) {
-    // Christmas lights: above the day/night dimming, so they glow at night. Each one is a button.
+    // Click areas of the Christmas lights: each tree and the house is a button.
     const h = v.xmasHouse;
-    html += "<g class=\"xmas-hit\" role=\"button\" tabindex=\"0\" aria-pressed=\"" + (h.lit ? "true" : "false") + "\" aria-label=\"" + escape(h.label) + "\" " + bind("onclick", h.go) + " " + bind("onkeydown", h.key) + "><title>" + escape(h.label) + "</title>" + h.lights + "<path class=\"xmas-area\" d=\"" + escape(h.d) + "\" stroke-width=\"20\"></path></g>\n";
-    for (const t of v.xmasTrees) html += "<g class=\"xmas-hit\" role=\"button\" tabindex=\"0\" aria-pressed=\"" + (t.lit ? "true" : "false") + "\" aria-label=\"" + escape(t.label) + "\" " + bind("onclick", t.go) + " " + bind("onkeydown", t.key) + "><title>" + escape(t.label) + "</title>" + t.lights + "<path class=\"xmas-area tree\" d=\"" + escape(t.hit) + "\"></path></g>\n";
+    html += "<g class=\"xmas-hit\" role=\"button\" tabindex=\"0\" aria-pressed=\"" + (h.lit ? "true" : "false") + "\" aria-label=\"" + escape(h.label) + "\" " + bind("onclick", h.go) + " " + bind("onkeydown", h.key) + "><title>" + escape(h.label) + "</title><path class=\"xmas-area\" d=\"" + escape(h.d) + "\" stroke-width=\"20\"></path></g>\n";
+    for (const t of v.xmasTrees) html += "<g class=\"xmas-hit\" role=\"button\" tabindex=\"0\" aria-pressed=\"" + (t.lit ? "true" : "false") + "\" aria-label=\"" + escape(t.label) + "\" " + bind("onclick", t.go) + " " + bind("onkeydown", t.key) + "><title>" + escape(t.label) + "</title><path class=\"xmas-area tree\" d=\"" + escape(t.hit) + "\"></path></g>\n";
   }
   html += "    </svg>\n";
   html += "  </div>\n";
@@ -833,7 +866,7 @@ export function renderView(v, bind, escape) {
     html += "      </div>\n";
     html += "      <div style=\"display:flex;align-items:center;gap:8px;margin-top:22px;font-size:12px;font-weight:600;letter-spacing:0.1em;color:" + escape(v.pbColor) + "\"><span style=\"width:8px;height:8px;border-radius:2px;background:" + escape(v.pbColor) + "\"></span>" + escape(v.pbName.toUpperCase()) + " PAYBACK</div>\n";
     html += "      <div style=\"font-size:13px;line-height:1.55;color:#94A3B8;margin-top:6px\">" + escape(v.pbIntro) + "</div>\n";
-    if (v.isSolar && v.solar.split) html += "      <div class=\"sys-both\">Both systems together</div>\n";
+    if (v.isSolar ? v.solar.split : v.battery.split) html += "      <div class=\"sys-both\">" + (v.isSolar ? "Both systems together" : "Battery and upgrade together") + "</div>\n";
     html += "      <div style=\"display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px\">\n";
     html += "        <div style=\"background:#111A2C;border:1px solid rgba(148,163,184,0.12);border-radius:14px;padding:14px 16px\">\n";
     html += "          <div style=\"font-size:11px;font-weight:600;letter-spacing:0.1em;color:#94A3B8\">NET SAVINGS TO DATE</div>\n";
@@ -857,20 +890,9 @@ export function renderView(v, bind, escape) {
     if (v.pMissing) {
       html += "        <div style=\"margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(245,184,46,0.1);color:#F5C55A;font-size:13px\">Enter " + escape(v.missingList) + " to calculate payback.</div>\n";
     }
-    if (v.isSolar) html += solarSystems(v, bind, escape);
-    else {
-    html += "      <div style=\"font-size:12px;font-weight:600;letter-spacing:0.1em;color:#94A3B8;margin-top:26px\">YOUR " + escape(v.pbName.toUpperCase()) + "</div>\n";
-    html += "      <div style=\"display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:10px\">\n";
-    html += "        <label style=\"display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#CBD5E1\" title=\"" + escape(v.costHint) + "\">" + escape(v.costLabel) + "\n";
-    html += "          <div style=\"display:flex;align-items:center;background:#0B1220;border:1px solid rgba(148,163,184,0.25);border-radius:10px;padding:0 12px\"><input type=\"number\" min=\"0\" placeholder=\"Not set\" value=\"" + escape(v.pCost) + "\" " + bind("onchange", v.setCost) + " style=\"flex:1;min-width:0;background:transparent;border:0;outline:none;color:#F1F5F9;font-family:Inter, sans-serif;font-size:15px;font-weight:600;padding:11px 0\"><span style=\"color:#64748B;font-size:13px\">" + escape(v.currency) + "</span></div>\n";
-    html += "        </label>\n";
-    html += "        <label style=\"display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#CBD5E1\">Commissioning date\n";
-    html += "          <input type=\"date\" value=\"" + escape(v.pComm) + "\" " + bind("onchange", v.setComm) + " style=\"background:#0B1220;border:1px solid rgba(148,163,184,0.25);border-radius:10px;color:#F1F5F9;padding:10px 12px;font-family:Inter, sans-serif;font-size:15px;font-weight:600\">\n";
-    html += "        </label>\n";
-    html += "      </div>\n";
-    }
+    html += v.isSolar ? solarSystems(v, bind, escape) : batterySystems(v, bind, escape);
     html += "      <div class=\"pb-shared\"><div style=\"font-size:12px;font-weight:600;letter-spacing:0.1em;color:#94A3B8\">TARIFFS <span style=\"font-weight:500;letter-spacing:0;color:#64748B\">· shared by solar and battery</span></div>\n";
-    html += "      <label class=\"pb-currency\">Currency <select class=\"pay-input\" " + bind("onchange", v.setCurrency) + ">" + v.currencyOptions.map(o => "<option value=\"" + escape(o.value) + "\"" + (o.on ? " selected" : "") + ">" + escape(o.label) + "</option>").join("") + "</select></label></div>\n";
+    html += "      <label class=\"pb-currency\">Currency <select class=\"pay-input\" aria-label=\"Currency\" " + bind("onchange", v.setCurrency) + ">" + v.currencyOptions.map(o => "<option value=\"" + escape(o.value) + "\"" + (o.on ? " selected" : "") + ">" + escape(o.label) + "</option>").join("") + "</select></label></div>\n";
     html += "      <div style=\"font-size:12px;line-height:1.5;color:#94A3B8;margin-top:6px\">Prices per kWh in " + escape(v.currency) + ". When your prices change, add a new period: the current one ends on the date you choose and every recorded day is valued at the prices in force on that day.</div>\n";
     html += "      <div class=\"tariff-table\" role=\"table\" aria-label=\"Tariff periods\">\n";
     html += "        <div class=\"tariff-row tariff-head\" role=\"row\"><span>From</span><span>Until</span><span>Import</span><span>Export credit</span><span title=\"Price paid when the battery charges from the grid. Empty: same as import.\">Grid charging</span><span>" + escape(v.savedLabel) + "</span><span></span></div>\n";

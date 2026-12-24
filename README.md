@@ -225,6 +225,10 @@ If you added panels or an inverter later, track both parts on their own. In Payb
 - If a system is older than Home Assistant's records, the energy it made before them is read from the inverter's total counter and valued at your tariffs, using the same mix of own use and export as the recorded days. Type another value to replace it, or 0 to leave it out.
 - With only one PV array, enter the upgrade's share of production instead.
 
+#### Battery capacity added later
+
+The battery has the same **+ Add an upgrade** button once its cost and commissioning date are entered. Enter what the added capacity cost, its date, how many kWh it added and the total capacity now. Both parts charge and discharge through one meter, so from the upgrade's date on the savings are divided by capacity: adding 5 kWh to reach 15 kWh gives the upgrade a third. That split is an estimate; the battery's total savings stay the same.
+
 #### Tariffs that change over the years
 
 Electricity prices change, so Payback takes a list of **tariff periods**. Each has an import tariff, an export credit and an optional price for grid charging (empty means the same as import). When your prices change, select **+ New tariff period**: the current period ends (yesterday by default, change the date as needed) and a new one starts with the same prices for you to edit. Tariffs are shared by solar and battery. Each period shows the saving it produced for the section you are viewing.
@@ -259,7 +263,7 @@ The sidebar panel is added automatically. To show Sky House on one of your dashb
 
 1. Open **Settings → Dashboards → ⋮ → Resources** and add a **JavaScript module** with the URL:
    ```
-   /clevr_energy_static/0.7.0/clevr-sky-house.js
+   /clevr_energy_static/0.8.2/clevr-sky-house.js
    ```
    Use the version number of the release you installed. Update it after each upgrade.
 2. Add a **Manual** card to a dashboard:

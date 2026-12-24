@@ -1,4 +1,4 @@
-// Solar payback for one or two systems: the initial installation and an optional later upgrade, each with its
+// Payback for one or two systems, solar or battery. Solar: the initial installation and an optional later upgrade, each with its
 // own cost, date and PV arrays. Pure functions, no DOM. Days are UTC midnights of the local calendar day.
 import { DAY, tariffOn, solarByTariff } from './data.js';
 
@@ -86,6 +86,15 @@ function settle(out, cost) {
   if (out.vBefore) out.net += out.vBefore;
   out.rem = Math.max(0, cost - out.net); out.pct = out.net / cost;
   return out;
+}
+
+/**
+ * Battery: the original battery and modules added later share one meter, so from the upgrade's day on each gets
+ * the part of the charge and discharge that matches its part of the capacity. share: the upgrade's part (0..1).
+ */
+export function splitBattery(rows, day, share) {
+  const part = f => r => ({...r, charge: r.charge == null ? null : r.charge * f, discharge: r.discharge == null ? null : r.discharge * f});
+  return {initial: rows.map(r => r.day < day ? r : part(1 - share)(r)), upgrade: rows.filter(r => r.day >= day).map(part(share))};
 }
 
 /** Both systems together: every total and the daily rate is the sum of the two. */

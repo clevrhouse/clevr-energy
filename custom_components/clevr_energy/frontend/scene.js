@@ -250,14 +250,22 @@ export function renderVals() {
     const system = (R, given, set) => ({ ready: !!R.ready,
       pct: R.ready ? nf(Math.max(0, R.pct) * 100, 1) + '%' : '', w: R.ready ? clamp(R.pct * 100, 0, 100) + '%' : '0%',
       net: R.ready ? nf(R.net, 0) + ' ' + currency : '', rem: R.ready ? nf(R.rem, 0) + ' ' + currency : '', be: R.be || '', beSub: R.beSub || '',
-      made: R.ready ? nf(R.pv + R.kBefore, 0) + ' kWh' : '',
+      made: !R.ready ? '' : R.made != null ? nf(R.made, 0) + ' kWh delivered' : nf(R.pv + R.kBefore, 0) + ' kWh produced',
       gap: !!R.gap, pre: given ?? '', auto: R.auto == null ? '' : nf(R.auto, 0), setPre: e => set(e.target.value) });
+    const listed = list => list.join(', ').replace(/, ([^,]*)$/, ' and $1');
+    const bu = st.batUp, setBu = patch => this.setState({ batUp: { ...st.batUp, ...patch }, example: false }), capText = this.live.cap > 0 ? String(+this.live.cap.toFixed(1)) : '';
+    const kwhOf = v => v > 0 ? nf(v, v % 1 ? 1 : 0) + ' kWh' : '';
+    const battery = { canUpgrade: P.canUpgrade, split: P.split, initial: { ...system(P.initial || {}), size: bu && P.split ? kwhOf(number(bu.total) - number(bu.add)) : '' },
+      addUpgrade: () => setBu({ cost: '', comm: '', add: '', total: capText }),
+      upgrade: bu && P.canUpgrade ? { ...system(P.upgrade || {}), cost: bu.cost, comm: bu.comm, add: bu.add, total: bu.total, size: kwhOf(number(bu.add)), share: P.split ? nf(P.share * 100, 0) + '%' : '',
+        missing: listed(P.upMissing), waiting: P.waiting, setCost: e => setBu({ cost: e.target.value }), setComm: e => setBu({ comm: e.target.value }), setAdd: e => setBu({ add: e.target.value }), setTotal: e => setBu({ total: e.target.value }),
+        remove: () => this.setState({ batUp: null }) } : null };
     const solar = { canUpgrade: P.solar.canUpgrade, split: P.solar.split, byArray: P.solar.byArray, from: P.solar.recordsFrom == null ? '' : fd(P.solar.recordsFrom),
       initial: { ...system(P.solar.initial, st.solPre, v => this.setState({ solPre: v })),
         arrays: this.arrays.filter(a => !(up?.arrays || []).includes(a.place)).map(a => ({ name: a.name, col: a.col })) },
       addUpgrade: () => setUp({ cost: '', comm: '', share: '', pre: '', arrays: this.arrays.length > 1 ? this.arrays.slice(1).map(a => a.place) : [] }),
       upgrade: up && P.solar.canUpgrade ? { ...system(P.solar.upgrade, up.pre, v => setUp({ pre: v })), cost: up.cost, comm: up.comm, share: up.share,
-        missing: P.solar.upMissing.join(', ').replace(/, ([^,]*)$/, ' and $1'), setCost: e => setUp({ cost: e.target.value }), setComm: e => setUp({ comm: e.target.value }), setShare: e => setUp({ share: e.target.value }),
+        missing: listed(P.solar.upMissing), waiting: P.solar.waiting, setCost: e => setUp({ cost: e.target.value }), setComm: e => setUp({ comm: e.target.value }), setShare: e => setUp({ share: e.target.value }),
         remove: () => this.setState({ solUp: null }),
         arrays: this.arrays.map(a => ({ name: a.name, label: a.label, col: a.col, on: (up.arrays || []).includes(a.place),
           toggle: () => setUp({ arrays: (up.arrays || []).includes(a.place) ? up.arrays.filter(x => x !== a.place) : [...(up.arrays || []), a.place] }) })) } : null };
@@ -396,14 +404,13 @@ export function renderVals() {
       isYear, spokes, yTotal: nf(H.tot[0], 0), yLabel: 'charged in ' + st.year,
       top3: top3.map(t => MON[t[1]]).join(', '), top3Share: top3.length ? nf(top3Share * 100, 0) + '%' : '—', lowestM: lowest ? MONF[lowest[1]] : '—',
       pbPicks: [pick('solar', P.solar, '#F5B82E', 'Solar'), pick('battery', P, '#34C77B', 'Battery')], isSolar, isBatteryPb: !isSolar,
-      solar, pbName: isSolar ? 'Solar' : 'Battery', pbColor: isSolar ? '#F5B82E' : '#34C77B',
+      solar, battery, pbName: isSolar ? 'Solar' : 'Battery', pbColor: isSolar ? '#F5B82E' : '#34C77B',
       pbIntro: isSolar ? 'Compared with no solar panels. Solar used in the home is valued at the import price; solar exported or stored in the battery at the export credit.'
         : 'Compared with the same solar installation without a battery. Only the parts of the bill the battery changes are counted.',
       rNet: Q.ready ? (Q.net < 0 ? '\u2212' : '') + nf(Math.abs(Q.net), 0) : '—', netFg: Q.ready && Q.net < 0 ? '#F87171' : '#F8FAFC',
       rPct: Q.ready ? nf(Math.max(0, Q.pct) * 100, 1) + '%' : '—', rPctW: Q.ready ? clamp(Q.pct * 100, 0, 100) + '%' : '0%',
       rRem: Q.ready ? nf(Q.rem, 0) : '—', rBe: Q.ready ? Q.be : '—', rBeSub: Q.ready ? Q.beSub : 'needs the inputs above',
       pMissing: Q.missing.length > 0, missingList: Q.missing.join(', '),
-      costLabel: isSolar ? 'Installed solar cost' : 'Installed battery cost', costHint: isSolar ? 'Panels, inverters, mounting and installation' : 'Battery and its installation',
       pCost: isSolar ? st.solCost : st.pCost, pComm: isSolar ? st.solComm : st.pComm, tariffRows, savedLabel: isSolar ? 'Solar saving' : 'Battery saving', canRemoveTariff: st.tariffs.length > 1,
       // Close the current period yesterday and start a new one today with the same prices, ready to edit.
       addTariff: () => this.setState({ tariffs: [...st.tariffs.slice(0, -1), { ...st.tariffs.at(-1), until: st.tariffs.at(-1).until || yesterday }, { ...st.tariffs.at(-1), until: '' }] }),
@@ -417,8 +424,8 @@ export function renderVals() {
         const years = []; for (let yr = Math.max(+comm.slice(0, 4), y - 2); yr < y; yr++) years.push(yr);
         const prices = [['0.80', '0.30'], ['1.10', '0.35'], ['1.30', '0.35']].slice(-(years.length + 1));
         const tariffs = prices.map(([imp, exp], i) => ({ until: i < years.length ? `${years[i]}-12-31` : '', imp, exp, pgc: '' }));
-        this.setState({ pCost: '22000', pComm: comm, solCost: '28000', solComm: comm, solPre: '', solUp: null, tariffs, sShare: 90, dShare: 100, example: true }); },
-      clearInputs: () => this.setState({ pCost: '', pComm: '', solCost: '', solComm: '', solPre: '', solUp: null, tariffs: [blankTariff()], pCur: '', example:false }),
+        this.setState({ pCost: '22000', pComm: comm, solCost: '28000', solComm: comm, solPre: '', solUp: null, batUp: null, tariffs, sShare: 90, dShare: 100, example: true }); },
+      clearInputs: () => this.setState({ pCost: '', pComm: '', solCost: '', solComm: '', solPre: '', solUp: null, batUp: null, tariffs: [blankTariff()], pCur: '', example:false }),
       isExample: st.example,
       sShare: st.sShare, gShare: 100 - st.sShare, dShare: st.dShare,
       setS: e => this.setState({ sShare: +e.target.value }), setD: e => this.setState({ dShare: +e.target.value }),

@@ -14,7 +14,7 @@ from .discovery import ARRAY_SUBENTRY, PLACES, choose_entry, discover, legacy_ar
 
 DOMAIN = "clevr_energy"
 PANEL = "clevr-energy"
-VERSION = "0.7.0"
+VERSION = "0.8.2"
 # Every file of a release lives under its own versioned URL, so a browser can never
 # combine a new main module with stale cached copies of the modules it imports.
 STATIC = f"/clevr_energy_static/{VERSION}"
@@ -117,11 +117,25 @@ def clean_upgrade(value):
             "arrays": list(dict.fromkeys(arrays)), "share": share, "pre": _price(value.get("pre"), "upgrade energy")}
 
 
+def clean_battery_upgrade(value):
+    """Battery capacity added later: its cost, date, the kWh added and the total kWh since then."""
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise ValueError("Invalid battery upgrade")
+    clean = {key: _price(value.get(key), f"battery upgrade {key}") for key in ("cost", "add", "total")}
+    if any(text and float(text) == 0 for text in clean.values()):
+        raise ValueError("Invalid battery upgrade")
+    day = value.get("comm") or ""
+    return {**clean, "comm": date.fromisoformat(day).isoformat() if day else ""}
+
+
 def clean_payback(values):
     """Store only validated payback assumptions from the dashboard.
 
-    Battery: pCost / pComm. Solar: solCost / solComm, plus solUp for an upgrade added later. Tariffs are a list of
-    periods. Each ends on its "until" date, and the last one (the current tariff) has none. Older releases sent a single pImp / pExp / pPgc, which become one period.
+    Battery: pCost / pComm, plus batUp for capacity added later. Solar: solCost / solComm, plus solUp for an upgrade.
+    Tariffs are a list of periods. Each ends on its "until" date, and the last one (the current tariff) has none.
+    Older releases sent a single pImp / pExp / pPgc, which become one period.
     """
     clean = {}
     cost = values.get("pCost", "")
@@ -130,6 +144,7 @@ def clean_payback(values):
         raise ValueError("Invalid pCost")
     day = values.get("pComm", "")
     clean["pComm"] = date.fromisoformat(day).isoformat() if day else ""
+    clean["batUp"] = clean_battery_upgrade(values.get("batUp"))
     # Solar has its own installed cost and commissioning date; the tariffs are shared.
     clean["solCost"] = _price(values.get("solCost", ""), "solCost")
     if clean["solCost"] and float(clean["solCost"]) == 0:

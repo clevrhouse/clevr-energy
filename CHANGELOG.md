@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.8.2
+
+- Fixed: with an upgrade entered before Home Assistant had recorded each PV array on its own, the solar payback went blank. All solar now counts for the initial system until those records exist, and a note says so.
+
+## 0.8.1
+
+- Fixed: typing a year in a date field stopped after one to three digits and left dates such as 0202 or 0022. Every date field now waits until you leave it or press Enter. Dates picked in the calendar still apply at once.
+- A two-digit year is completed (24 becomes 2024), and an incomplete one is not accepted. A commissioning date such as 0202 saved by an earlier version counts as not entered until you correct it.
+- Payback fields keep the keyboard focus when results appear.
+- Fixed: a click on **Save assumptions** right after typing in a field could be lost.
+
+## 0.8.0
+
+- **Battery upgrades.** Payback can now track battery capacity added later, the same way as a solar upgrade. Once the battery has a cost and a commissioning date, **+ Add an upgrade** appears: enter what the added capacity cost, its date, how many kWh it added and the total capacity now. Each part shows its savings, recovered cost, remaining cost and break-even, and the figures at the top show both together.
+- Battery parts share one meter, so their savings are divided by capacity from the upgrade's date on. That split is an estimate; the battery's total does not change.
+
+## 0.7.1
+
+- Fixed: the Christmas lights on the house no longer cover the PV array labels. They now sit behind the labels and cards. Labels of arrays without power keep a solid background, so nothing shines through the text.
+
 ## 0.7.0
 
 - **Savings.** A new tab shows what solar and the battery saved in a month or a year, in your currency, next to the same days a year earlier.

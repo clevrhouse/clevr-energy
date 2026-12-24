@@ -1,5 +1,5 @@
 import { DAY, HOUR, localInstant, wallClock, sumRecorded, number, tariffPeriods, paybackByTariff, currencyCode } from './data.js';
-import { arrayHistory, splitSystems, valueSystem, combineSystems, unrecorded } from './solar-systems.js';
+import { arrayHistory, splitSystems, valueSystem, combineSystems, unrecorded, splitBattery } from './solar-systems.js';
 import { MON, MONF, hhmm, nf, iso, fd, fdw, parseD } from './sky.js';
 
 const serial = (year, month=0, day=1) => Date.UTC(year,month,day);
@@ -110,7 +110,18 @@ function batteryPayback(periods, problems, currency) {
   const missing = [];
   if (!(cost > 0)) missing.push('a positive installed cost');
   if (comm == null) missing.push('commissioning date');
+  const canUpgrade = !missing.length;
   missing.push(...problems);
+  // Modules added later: their own cost and date, and a part of the savings by capacity.
+  const up = st.batUp, upCost = number(up?.cost), upComm = parseD(up?.comm), add = number(up?.add), size = number(up?.total), upMissing = [];
+  if (up) {
+    if (!(upCost > 0)) upMissing.push('its cost');
+    if (upComm == null) upMissing.push('its commissioning date');
+    else if (comm != null && upComm <= comm) upMissing.push('a date after the initial battery');
+    if (!(add > 0)) upMissing.push('the capacity it added');
+    if (!(size > 0)) upMissing.push('the total capacity now');
+    else if (add >= size) upMissing.push('a total capacity larger than what it added');
+  }
   const basis = data.filter(row => comm == null || row.day >= comm);
   const ch = sumRecorded(basis,'charge'), dis = sumRecorded(basis,'discharge');
   const basisNote = basis.length ? `${fd(basis[0].day)} – ${fd(last)} · recorded energy` : 'no matched Recorder statistics';
@@ -120,10 +131,22 @@ function batteryPayback(periods, problems, currency) {
   if (!warn && basis.some(row => row.charge == null || row.discharge == null)) warn = 'Some periods are missing a counter. Savings use only the available energy totals.';
   if (!warn && basis.length && basis.length < (last-basis[0].day)/DAY+1) warn = 'Some days have no recorded energy. The projection includes those gaps in the elapsed time.';
   const ready = !missing.length && ch != null && dis != null && basis.length > 0;
-  const out = { missing, ch, dis, basisNote, warn, ready, periods };
+  const out = { missing, ch, dis, basisNote, warn, ready, periods, upMissing, canUpgrade, split: false, initial: {}, upgrade: {} };
   if (!ready) return out;
   // Each recorded day is valued at the tariff in force on that day.
-  Object.assign(out, paybackByTariff(basis,periods,{cost,solarShare:st.sShare/100,dischargeShare:st.dShare/100}));
+  const value = (rows, price) => paybackByTariff(rows,periods,{cost:price,solarShare:st.sShare/100,dischargeShare:st.dShare/100});
+  if (up && canUpgrade && !upMissing.length) {
+    const share = add/size, parts = splitBattery(basis,upComm,share);
+    if (!parts.upgrade.length) out.waiting = true;
+    else {
+      const one = value(parts.initial,cost), two = value(parts.upgrade,upCost);
+      const used = rows => sumRecorded(rows,'discharge') ?? 0;
+      Object.assign(out, value(basis,cost+upCost), {split: true, share, rate: one.rate+two.rate,
+        initial: {...breakEven(one,last,currency), ready: true, made: used(parts.initial)}, upgrade: {...breakEven(two,last,currency), ready: true, made: used(parts.upgrade)}});
+      return breakEven(out,last,currency);
+    }
+  }
+  Object.assign(out, value(basis,cost));
   return breakEven(out,last,currency);
 }
 /** Solar production per day: the solar meters, or the PV arrays' own energy sensors when no solar meter is set. */
@@ -160,10 +183,13 @@ function solarPayback(periods, problems, currency) {
     if (byArray && upIds.length === arrays.length) upMissing.push('at least one PV array left for the initial system');
     if (!byArray && !(upShare > 0 && upShare < 100)) upMissing.push('its share of production');
   }
-  const split = canUpgrade && !!up && !upMissing.length;
+  let split = canUpgrade && !!up && !upMissing.length;
 
   const history = arrayHistory(data, arrays, this.groups.pv || []);
-  const rows = split ? splitSystems(data, arrays, history, byArray ? {day: upComm, ids: upIds} : {day: upComm, share: upShare/100}) : {initial: data, upgrade: [], estimated: 0};
+  let rows = split ? splitSystems(data, arrays, history, byArray ? {day: upComm, ids: upIds} : {day: upComm, share: upShare/100}) : {initial: data, upgrade: [], estimated: 0};
+  // Nothing recorded yet that tells the two apart: everything counts for the initial system until there is.
+  const waiting = split && !rows.upgrade.length;
+  if (waiting) { split = false; rows = {initial: data, upgrade: [], estimated: 0}; }
   // What the inverters' lifetime counters say was made before the records; a typed value replaces it.
   const counter = list => { const v = list.map(a => unrecorded(a,this.hass?.states,history.get(a.id))); return v.length && v.every(x => x != null) ? v.reduce((a,b) => a+b,0) : null; };
   const autoFirst = !split || byArray ? counter(arrays.filter(a => !split || !upIds.includes(a.id))) : first <= upComm ? counter(arrays) : null;
@@ -173,7 +199,7 @@ function solarPayback(periods, problems, currency) {
 
   const basis = data.filter(row => comm == null || row.day >= comm);
   const basisNote = basis.length ? `${fd(basis[0].day)} – ${fd(last)} · recorded energy` : 'no solar energy statistics found';
-  const out = {missing, upMissing, canUpgrade, split, byArray, periods, basisNote, recordsFrom: first,
+  const out = {missing, upMissing, waiting, canUpgrade, split, byArray, periods, basisNote, recordsFrom: first,
     initial: {gap: gap(comm), auto: autoFirst}, upgrade: {gap: split && gap(upComm), auto: autoUp}};
   const warn = [];
   if (comm != null && last != null && comm > last) warn.push('Commissioning is after the latest recorded data.');
@@ -187,7 +213,6 @@ function solarPayback(periods, problems, currency) {
   const solarShare = st.sShare/100;
   const one = valueSystem(rows.initial,periods,{cost,day:comm,solarShare,before:before(st.solPre,autoFirst)});
   const two = split ? valueSystem(rows.upgrade,periods,{cost:upCost,day:upComm,solarShare,before:before(up.pre,autoUp)}) : null;
-  if (split && !two) upMissing.push('recorded solar energy after its date');
   if (one) Object.assign(out.initial, breakEven(one,last,currency), {ready: true});
   if (two) Object.assign(out.upgrade, breakEven(two,last,currency), {ready: true});
   if (!one) return {...out, ready: false};
