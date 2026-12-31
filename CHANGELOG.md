@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.3
+
+- The bar at the bottom now shows today's total solar forecast above tomorrow's, from midnight until the last forecast hour of the day. Point at it to see how much is still to come.
+
 ## 0.8.2
 
 - Fixed: with an upgrade entered before Home Assistant had recorded each PV array on its own, the solar payback went blank. All solar now counts for the initial system until those records exist, and a note says so.

@@ -620,6 +620,7 @@ export function renderView(v, bind, escape) {
   html += "      </div>\n";
   html += "    </div>\n";
   html += "    <div class=\"bar-actions\">";
+  if (v.todayHint) html += "<span class=\"today-hint\" title=\"" + escape(v.todayHint.title) + "\">" + escape(v.todayHint.label) + "</span>";
   if (v.tomorrowHint) html += "<button class=\"tomorrow-hint\" " + bind("onclick", v.tomorrowHint.go) + ">" + escape(v.tomorrowHint.label) + " \u203A</button>";
   html += "    <button " + bind("onclick", v.goNow) + " class=\"now-btn" + (v.isLiveNow ? " live" : "") + "\" title=\"" + escape(v.nowTitle) + "\" aria-label=\"" + escape(v.nowTitle) + "\"><span></span>" + escape(v.nowLabel) + "</button>\n";
   html += "    </div>\n";

@@ -178,6 +178,7 @@ The bar at the bottom shows today hour by hour. Bars above the line are what the
 - **Point at a legend key** (an array, Battery, Grid or Forecast) to highlight that part in every bar. On a touch screen, tap it to keep it highlighted.
 - **Select or drag in the chart** to see the scene at that hour. **▶** plays the day; **↺** replays it from midnight. **Live** (or **Now**) returns to the present.
 - **‹ date ›** opens any past day. Select the date to pick one from a calendar.
+- **Today: … kWh forecast** is the forecast for the whole day. It shows from midnight until no more sun is expected.
 - **Tomorrow: … kWh forecast ›** jumps to tomorrow's forecast. It is most useful in the evening.
 - **Day / Week / Month / Year** shows longer periods. Select a bar to open that day or month.
 
@@ -263,7 +264,7 @@ The sidebar panel is added automatically. To show Sky House on one of your dashb
 
 1. Open **Settings → Dashboards → ⋮ → Resources** and add a **JavaScript module** with the URL:
    ```
-   /clevr_energy_static/0.8.2/clevr-sky-house.js
+   /clevr_energy_static/0.8.3/clevr-sky-house.js
    ```
    Use the version number of the release you installed. Update it after each upgrade.
 2. Add a **Manual** card to a dashboard:

@@ -72,6 +72,7 @@ input[type=date]{color-scheme:dark}
 .grid-phases em{font:600 11px "JetBrains Mono",monospace;font-style:normal;color:#E2E8F0;text-align:right}
 .bat-bar-label{font:600 10px Inter,system-ui;color:#FFC94A;margin-top:3px;white-space:nowrap;box-sizing:border-box;display:flex}
 .tomorrow-hint{border:1px dashed rgba(255,212,92,.7);background:rgba(255,212,92,.08);color:#FFD45C;border-radius:999px;padding:3px 10px;font:600 12px Inter,system-ui;cursor:pointer}
+.today-hint{color:#FFD45C;font:600 12px Inter,system-ui;padding:0 11px;white-space:nowrap;cursor:default}
 .tomorrow-hint:hover{background:rgba(255,212,92,.16)}
 .grid-stats{margin-top:12px;padding-top:10px;border-top:1px solid rgba(148,163,184,.18)}
 .grid-stats-head{display:flex;justify-content:space-between;align-items:center;font:600 11px Inter,system-ui;letter-spacing:.06em;text-transform:uppercase;color:#94A3B8}

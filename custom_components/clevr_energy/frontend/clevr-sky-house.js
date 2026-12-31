@@ -423,7 +423,7 @@ class SkyHouse extends HTMLElement {
       b.range !== 'year' && b.dayOf(state.hovH) === this.clock.day ? 'So far' : null,
       hov ? (b.range === 'year' ? 'Click to open this month' : b.dayOf(state.hovH) <= this.clock.day ? 'Click to open this day' : '') : 'No recorded energy') : null;
     return {hours,zeroPx:`${up}px`,upMaxL:nf(up/scale,1),dnMaxL:nf((110-up)/scale,1),hourInfo,barTip:tip,chartSplit:all.some(o => o.split),
-      hasForecast:false,forecastSource:null,summary:this.daySummary(all),tomorrowHint:null,rangeTicks:b.ticks};
+      hasForecast:false,forecastSource:null,summary:this.daySummary(all),todayHint:null,tomorrowHint:null,rangeTicks:b.ticks};
   }
   /** Tap on a week/month bar opens that day; on a year bar, that month. */
   openRangeBar(i) {
@@ -562,7 +562,7 @@ class SkyHouse extends HTMLElement {
         hour ? '' : fc != null ? (this.forecast.source ? `Forecast from ${this.forecast.source}` : '') : today && h >= Math.floor(this.clock.minute/60) ? 'Not recorded yet' : 'No recorded energy');
     }
     return {hours,zeroPx:`${up}px`,upMaxL:nf(up/scale,1),dnMaxL:nf((110-up)/scale,1),hourInfo,barTip:tip,chartSplit:split,hasForecast:forecast.some(f => f != null),
-      forecastSource:this.forecast.source,summary:this.isFuture() ? null : this.daySummary(all),tomorrowHint:this.tomorrowHint(today),
+      forecastSource:this.forecast.source,summary:this.isFuture() ? null : this.daySummary(all),todayHint:this.todayHint(today,series,forecastLeft),tomorrowHint:this.tomorrowHint(today),
       chartLoading:Boolean(today && this.historyLoading && !this.today.length)};
   }
   /**
@@ -616,6 +616,17 @@ class SkyHouse extends HTMLElement {
   /** One bar segment per PV array: its share of the solar used in the home. */
   solarParts(o, px) {
     return this.arrays.map(a => ({h:px(o?.split ? o['s'+a.i] : 0),col:a.col,k:'a'+a.i}));
+  }
+  /**
+   * Today's whole forecast, from midnight to midnight, while there is still sun to come. Some providers drop the
+   * hours that have passed: those count as produced.
+   */
+  todayHint(today, series, left) {
+    if (!today || !(left > .05)) return null;
+    let total = 0;
+    for (let h = 0; h < 24; h++) total += this.forecastAt(this.clock.day,h) ?? series[h]?.pv ?? 0;
+    return {label:`Today: ${nf(total,1)} kWh forecast`,
+      title:`Solar forecast for the whole day, ${nf(left,1)} kWh of it still to come` + (this.forecast.source ? ` · ${this.forecast.source}` : '')};
   }
   /** Tomorrow's forecast, one tap away from today's chart. */
   tomorrowHint(today) {

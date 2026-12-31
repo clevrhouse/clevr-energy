@@ -14,7 +14,7 @@ from .discovery import ARRAY_SUBENTRY, PLACES, choose_entry, discover, legacy_ar
 
 DOMAIN = "clevr_energy"
 PANEL = "clevr-energy"
-VERSION = "0.8.2"
+VERSION = "0.8.3"
 # Every file of a release lives under its own versioned URL, so a browser can never
 # combine a new main module with stale cached copies of the modules it imports.
 STATIC = f"/clevr_energy_static/{VERSION}"
